@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 – 2026-12-11
+
+- Update notice: AeroPanel looks for a newer release on GitHub once a day and shows the command to update (setting `checkForUpdates`).
+- compat.json records the oldest supported and the newest checked AeroSpace; the title row shows the checked version and marks a newer running one.
+- Notice when AeroSpace answers in a form AeroPanel does not understand.
+- New AeroSpace releases are checked automatically every day and lead to an AeroPanel patch release.
+- Fix: a stopped AeroSpace no longer shows up as version "Unknown.".
+
 ## 0.1.0 – 2026-12-11
 
 First public release.
