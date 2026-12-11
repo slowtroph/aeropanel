@@ -35,11 +35,12 @@ AeroPanel is an independent project and not affiliated with AeroSpace.
 
 ```sh
 brew tap slowtroph/tap
+brew trust slowtroph/tap      # Homebrew 7 and newer only load formulae from taps you trust
 brew install aeropanel
 ```
 
-Homebrew builds AeroPanel from source on your Mac, so macOS does not block it as an app from an unidentified
-developer. If your Homebrew asks you to trust third-party taps first, run `brew trust slowtroph/tap`.
+Homebrew builds AeroPanel from source on your Mac (about a minute), so macOS does not block it as an app
+from an unidentified developer.
 
 Homebrew puts the app into its own folder. Link it into Applications and start it:
 
