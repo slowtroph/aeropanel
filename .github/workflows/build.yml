@@ -1,0 +1,21 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal app
+        run: ./build.sh --universal
+      - name: Check app bundle
+        run: |
+          lipo -info build/AeroPanel.app/Contents/MacOS/AeroPanel
+          plutil -lint build/AeroPanel.app/Contents/Info.plist
+      - name: Build with SwiftPM
+        run: swift build

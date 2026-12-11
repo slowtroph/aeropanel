@@ -1,0 +1,14 @@
+{
+  "aerospacePath" : "",
+  "alignment" : "center",
+  "animationDuration" : 0.18,
+  "collapseDelay" : 0.4,
+  "collapsedSize" : 6,
+  "edge" : "right",
+  "expandDelay" : 0.15,
+  "height" : 420,
+  "length" : 1,
+  "pinned" : false,
+  "screen" : "main",
+  "width" : 470
+}
