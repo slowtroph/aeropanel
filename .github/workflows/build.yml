@@ -7,10 +7,13 @@ on:
   workflow_dispatch:
 
 jobs:
+  # One job, so a run needs only one of GitHub's (sometimes scarce) macOS runners.
   build:
     runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build universal app
         run: ./build.sh --universal
       - name: Check app bundle
@@ -19,19 +22,11 @@ jobs:
           plutil -lint build/AeroPanel.app/Contents/Info.plist
       - name: Build with SwiftPM
         run: swift build
-
-  aerospace-cli:
-    name: AeroSpace CLI (version in compat.json)
-    runs-on: macos-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download AeroSpace
+      - name: Download AeroSpace (version in compat.json)
         run: |
           tag="v$(plutil -extract checkedWith raw -o - compat.json)"
           gh release download "$tag" -R nikitabobko/AeroSpace --pattern 'AeroSpace-*.zip' -D "$RUNNER_TEMP"
           unzip -q "$RUNNER_TEMP"/AeroSpace-*.zip -d "$RUNNER_TEMP/aerospace"
           dirname "$(find "$RUNNER_TEMP/aerospace" -type f -path '*/bin/aerospace' | head -1)" >> "$GITHUB_PATH"
-      - name: Check the commands AeroPanel uses
+      - name: Check the AeroSpace commands AeroPanel uses
         run: scripts/check-cli.sh aerospace
