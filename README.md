@@ -51,6 +51,18 @@ ln -sfn "$(brew --prefix)/opt/aeropanel/AeroPanel.app" ~/Applications/AeroPanel.
 open ~/Applications/AeroPanel.app
 ```
 
+If `~/Applications/AeroPanel.app` already exists as a copy built from source, delete that copy first;
+otherwise `ln` puts the link inside it. The link keeps working across upgrades.
+
+To update:
+
+```sh
+brew update && brew upgrade aeropanel
+```
+
+On its own, Homebrew refreshes third-party taps only once a day, so a plain `brew upgrade` can report the
+old version as current for a few hours after a release.
+
 ### From source
 
 ```sh
@@ -148,7 +160,7 @@ itself, so AeroPanel also watches AeroSpace's answers at runtime and says so whe
 
 **In the panel:**
 
-- When a newer AeroPanel is out, a notice shows the command to update (`brew upgrade aeropanel`, or
+- When a newer AeroPanel is out, a notice shows the command to update (`brew update && brew upgrade aeropanel`, or
   `git pull && ./build.sh --install` for a copy built from source) and a link to the release notes.
   If that release needs a newer AeroSpace than yours, the notice says so instead.
 - When your AeroSpace is newer than the version AeroPanel was checked with, an orange mark appears in the title row.

@@ -33,7 +33,8 @@ enum BuildInfo {
     }
 
     static var updateCommand: String {
-        installedWithHomebrew ? "brew upgrade aeropanel" : "git pull && ./build.sh --install"
+        // Homebrew refreshes third-party taps only once a day on its own, so update first.
+        installedWithHomebrew ? "brew update && brew upgrade aeropanel" : "git pull && ./build.sh --install"
     }
 }
 
