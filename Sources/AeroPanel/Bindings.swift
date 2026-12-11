@@ -18,12 +18,18 @@ struct KeyBinding: Identifiable, Hashable {
 
 /// Bindings come from AeroSpace itself (`aerospace config --get`), so every syntax it accepts works here.
 enum Bindings {
-    static func load() -> [KeyBinding] {
+    /// The bindings of all modes, and the modes whose bindings came back in a form AeroPanel cannot read.
+    static func load() -> (bindings: [KeyBinding], unreadable: [String]) {
         var result: [KeyBinding] = []
+        var unreadable: [String] = []
         for mode in Aero.lines(["config", "--get", "mode", "--keys"]) {
             let r = Aero.run(["config", "--get", "mode.\(mode).binding", "--json"])
-            guard r.code == 0, let data = r.out.data(using: .utf8),
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            guard r.code == 0 else { continue }
+            guard let data = r.out.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                unreadable.append(mode)
+                continue
+            }
             for (key, value) in obj {
                 let cmds: [String]
                 if let s = value as? String { cmds = split(s) }
@@ -32,7 +38,7 @@ enum Bindings {
                 if !cmds.isEmpty { result.append(KeyBinding(mode: mode, key: key, commands: cmds)) }
             }
         }
-        return result
+        return (result, unreadable)
     }
 
     /// Splits `a; b` into its commands. Quoted text stays whole, and `exec-*` takes the rest of the line.

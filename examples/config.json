@@ -2,6 +2,7 @@
   "aerospacePath" : "",
   "alignment" : "center",
   "animationDuration" : 0.18,
+  "checkForUpdates" : true,
   "collapseDelay" : 0.4,
   "collapsedSize" : 6,
   "edge" : "right",

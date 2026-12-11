@@ -20,6 +20,11 @@ final class Model: ObservableObject {
     @Published var status: AeroStatus = .ok
     /// Version of the running AeroSpace server; empty while unknown.
     @Published var aeroVersion = ""
+    /// AeroSpace answered in a form AeroPanel does not understand (it may have changed its output).
+    @Published var bindingsProblem: String?
+    @Published var listProblem: String?
+    @Published var eventProblem: String?
+    var outputProblem: String? { bindingsProblem ?? listProblem ?? eventProblem }
     /// Called when AeroSpace moves the focus; the panel uses it to collapse.
     var onFocusEvent: (() -> Void)?
 
@@ -60,6 +65,7 @@ final class Model: ObservableObject {
 
     private func handle(_ e: [String: Any]) {
         let event = e["_event"] as? String
+        if event == nil && eventProblem == nil { eventProblem = "aerospace subscribe sent events without a name." }
         switch event {
         case "mode-changed":
             if let m = e["mode"] as? String, mode != m { mode = m }
@@ -97,9 +103,13 @@ final class Model: ObservableObject {
         let fallback = configURL
         queue.async {
             let url = Aero.lines(["config", "--config-path"]).first.map { URL(fileURLWithPath: $0) } ?? fallback
-            let loaded = Bindings.sorted(Bindings.load(), by: Bindings.fileOrder(url))
+            let result = Bindings.load()
+            let loaded = Bindings.sorted(result.bindings, by: Bindings.fileOrder(url))
+            let problem = result.unreadable.isEmpty ? nil
+                : "Could not read the bindings of mode \(result.unreadable.joined(separator: ", "))."
             DispatchQueue.main.async {
                 self.configURL = url
+                if self.bindingsProblem != problem { self.bindingsProblem = problem }
                 // Keep the last known bindings while AeroSpace is not answering.
                 if !loaded.isEmpty && self.bindings != loaded { self.bindings = loaded }
             }
@@ -114,6 +124,11 @@ final class Model: ObservableObject {
                 if !Aero.installed { status = .notInstalled }
                 else if (probe.err + probe.out).contains("disabled") { status = .disabled }
                 else { status = .notRunning }
+                // Read the version again when AeroSpace comes back; it may have been updated.
+                if status == .notRunning && !self.serverVersion.isEmpty {
+                    self.serverVersion = ""
+                    DispatchQueue.main.async { self.aeroVersion = "" }
+                }
             } else if self.serverVersion.isEmpty {
                 // AeroSpace answers but its version is not known yet (it was started after AeroPanel).
                 self.serverVersion = Aero.versions().server ?? ""
@@ -131,9 +146,10 @@ final class Model: ObservableObject {
 
             let mode = probe.out.split(separator: "\n").first.map(String.init) ?? "main"
             var apps: [String: [AppRef]] = [:]
+            var badLines = 0
             for l in Aero.lines(["list-windows", "--all", "--format", "%{workspace}|%{app-name}|%{app-bundle-id}"]) {
                 let f = l.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-                guard f.count >= 3 else { continue }
+                guard f.count >= 3 else { badLines += 1; continue }
                 apps[f[0], default: []].append(AppRef(name: f[1], bundleId: f[2]))
             }
             var ws: [WorkspaceInfo] = []
@@ -142,7 +158,7 @@ final class Model: ObservableObject {
             for l in Aero.lines(["list-workspaces", "--all", "--format",
                                  "%{workspace}|%{workspace-is-focused}|%{workspace-is-visible}"]) {
                 let f = l.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-                guard f.count >= 3 else { continue }
+                guard f.count >= 3 else { badLines += 1; continue }
                 let name = f.dropLast(2).joined(separator: "|")
                 ws.append(WorkspaceInfo(name: name, apps: apps[name] ?? []))
                 if f[f.count - 2] == "true" { focused = name }
@@ -153,6 +169,8 @@ final class Model: ObservableObject {
                 if self.focused != focused { self.focused = focused }
                 if self.visible != visible { self.visible = visible }
                 if self.mode != mode { self.mode = mode }
+                let problem = badLines == 0 ? nil : "AeroSpace listed workspaces or windows in an unexpected format."
+                if self.listProblem != problem { self.listProblem = problem }
             }
         }
     }

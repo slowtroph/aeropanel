@@ -22,8 +22,12 @@ while (( $# )); do
   shift
 done
 
-VERSION=$(<VERSION)
-# The AeroSpace version on this machine, shown in the panel as "built against". Empty if not installed.
+# Versions come from compat.json: this release, the newest AeroSpace it was checked with, the oldest it supports.
+compat() { plutil -extract "$1" raw -o - compat.json; }
+VERSION=$(compat aeropanel)
+CHECKED=$(compat checkedWith)
+MINIMUM=$(compat minimumAeroSpace)
+# The AeroSpace installed on this machine, if any; shown in the panel's details.
 AERO=$(aerospace --version 2>/dev/null | sed -n 's/.*client version: \([^ ]*\).*/\1/p' | head -1 || true)
 BUILT=$(date -u '+%Y-%m-%d %H:%M UTC')
 APP=$OUT/AeroPanel.app
@@ -57,6 +61,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleURLName</key><string>io.github.slowtroph.aeropanel</string>
     <key>CFBundleURLSchemes</key><array><string>aeropanel</string></array>
   </dict></array>
+  <key>AeroSpaceCheckedVersion</key><string>$CHECKED</string>
+  <key>AeroSpaceMinimumVersion</key><string>$MINIMUM</string>
   <key>AeroSpaceBuildVersion</key><string>$AERO</string>
   <key>AeroPanelBuildDate</key><string>$BUILT</string>
   <key>LSUIElement</key><true/>
@@ -66,7 +72,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
-echo "Built $APP (AeroPanel $VERSION, AeroSpace ${AERO:-not found})"
+echo "Built $APP (AeroPanel $VERSION, checked with AeroSpace $CHECKED, installed here: ${AERO:-none})"
 
 if (( INSTALL )); then
   mkdir -p ~/Applications

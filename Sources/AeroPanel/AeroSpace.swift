@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 
-/// Oldest AeroSpace with every command AeroPanel uses (`subscribe` arrived in 0.21.0).
-let minimumAeroSpace = AeroVersion("0.21.0")!
+/// Oldest AeroSpace with every command AeroPanel uses (`subscribe` arrived in 0.21.0); set in compat.json.
+let minimumAeroSpace = AeroVersion(BuildInfo.minimumAeroSpace) ?? AeroVersion("0.21.0")!
 
 /// A version such as `0.22.1-Beta`, compared by its numeric parts.
 struct AeroVersion: Comparable, CustomStringConvertible {
@@ -104,7 +104,10 @@ enum Aero {
         let text = r.out + "\n" + r.err
         func pick(_ marker: String) -> String? {
             guard let line = text.components(separatedBy: "\n").first(where: { $0.contains(marker) }) else { return nil }
-            return line.components(separatedBy: marker).last?.split(separator: " ").first.map(String.init)
+            // A stopped AeroSpace reports "server version: Unknown. The server is not responding".
+            guard let v = line.components(separatedBy: marker).last?.split(separator: " ").first.map(String.init),
+                  v.first?.isNumber == true else { return nil }
+            return v
         }
         return (pick("client version:"), pick("server version:"))
     }

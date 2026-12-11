@@ -1,0 +1,88 @@
+name: Follow AeroSpace releases
+
+# Once a day: when AeroSpace has a new release, check its command line against everything AeroPanel uses.
+# Passes: publish an AeroPanel patch release that is marked as checked with it (the Homebrew tap follows).
+# Fails: open an issue.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      aerospace:
+        description: "AeroSpace tag to check, e.g. v0.22.1-Beta (default: the latest release)"
+        required: false
+      dry_run:
+        description: "Check and build only, do not release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: follow-aerospace
+
+jobs:
+  follow:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the AeroSpace release
+        id: aero
+        env:
+          REQUESTED: ${{ inputs.aerospace }}
+        run: |
+          tag="$REQUESTED"
+          [ -n "$tag" ] || tag=$(gh api repos/nikitabobko/AeroSpace/releases/latest --jq .tag_name)
+          version=${tag#v}
+          checked=$(plutil -extract checkedWith raw -o - compat.json)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$version" != "$checked" ] || [ -n "$REQUESTED" ]; then
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "AeroSpace $version; AeroPanel is checked with $checked"
+
+      - name: Download AeroSpace ${{ steps.aero.outputs.version }}
+        if: steps.aero.outputs.new == 'true'
+        run: |
+          gh release download "${{ steps.aero.outputs.tag }}" -R nikitabobko/AeroSpace --pattern 'AeroSpace-*.zip' -D "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP"/AeroSpace-*.zip -d "$RUNNER_TEMP/aerospace"
+          bin=$(find "$RUNNER_TEMP/aerospace" -type f -path '*/bin/aerospace' | head -1)
+          [ -x "$bin" ] || { echo "No bin/aerospace in the release archive"; exit 1; }
+          dirname "$bin" >> "$GITHUB_PATH"
+
+      - name: Check the AeroSpace command line
+        if: steps.aero.outputs.new == 'true'
+        run: scripts/check-cli.sh aerospace | tee "$RUNNER_TEMP/check.txt"
+
+      - name: Release
+        if: steps.aero.outputs.new == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          dry=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then dry="--dry-run"; fi
+          scripts/release.sh --aerospace "${{ steps.aero.outputs.version }}" $dry
+
+      - name: Open an issue
+        if: failure() && steps.aero.outputs.new == 'true'
+        run: |
+          title="AeroSpace ${{ steps.aero.outputs.version }}: automatic check failed"
+          if [ -n "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then exit 0; fi
+          {
+            echo "The automatic check of AeroPanel against AeroSpace ${{ steps.aero.outputs.version }} failed."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/check.txt" 2>/dev/null || echo "(no check output)"
+            echo '```'
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$RUNNER_TEMP/issue.md"
+          gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md"

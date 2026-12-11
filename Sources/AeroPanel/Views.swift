@@ -135,6 +135,47 @@ struct ActionRow: View {
     }
 }
 
+/// Shown when a newer AeroPanel release is out. Says what to run, or that AeroSpace needs an update first.
+struct UpdateBanner: View {
+    @ObservedObject var model: Model
+    @ObservedObject var updates: UpdateChecker
+
+    var body: some View {
+        if let u = updates.newer, updates.dismissed != u.version {
+            let running = AeroVersion(model.aeroVersion)
+            let needsAeroUpdate = running.flatMap { r in AeroVersion(u.minimumAeroSpace).map { r < $0 } } ?? false
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.green)
+                    Text("AeroPanel \(u.version) is available").font(.system(size: 11, weight: .semibold))
+                    Spacer(minLength: 4)
+                    Button("What's new") { NSWorkspace.shared.open(u.url) }
+                    Button("Later") { updates.dismissed = u.version }
+                }
+                if !u.checkedWith.isEmpty {
+                    Text("Checked with AeroSpace \(u.checkedWith).").font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                if needsAeroUpdate {
+                    Text("It needs AeroSpace \(u.minimumAeroSpace) or newer. Update AeroSpace first.")
+                        .font(.system(size: 10)).foregroundStyle(.orange)
+                } else {
+                    HStack {
+                        Text(BuildInfo.updateCommand).font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
+                        Spacer(minLength: 4)
+                        Button("Copy") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(BuildInfo.updateCommand, forType: .string)
+                        }
+                    }
+                }
+            }
+            .controlSize(.small)
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.14)))
+        }
+    }
+}
+
 /// Shown when AeroSpace cannot be used right now.
 struct StatusBanner: View {
     @ObservedObject var model: Model
@@ -184,6 +225,7 @@ struct StatusBanner: View {
 /// Panel settings, opened with the gear button. Changes apply at once and are saved to the config file.
 struct SettingsView: View {
     @ObservedObject var panel: PanelController
+    @ObservedObject var updates: UpdateChecker
 
     var body: some View {
         let c = panel.config
@@ -234,6 +276,12 @@ struct SettingsView: View {
             if let msg = panel.loginItemMessage {
                 Text(msg).font(.system(size: 10)).foregroundStyle(.orange)
             }
+            HStack(spacing: 8) {
+                Toggle("Check for updates daily", isOn: panel.binding(\.checkForUpdates)).font(.system(size: 11))
+                Spacer()
+                Button("Check now") { updates.check() }.controlSize(.small).disabled(updates.checking)
+            }
+            Text(updates.summary).font(.system(size: 10)).foregroundStyle(.secondary)
             Text("Keyboard: bind `exec-and-forget open -g aeropanel://toggle` to a key in your AeroSpace config.")
                 .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -262,13 +310,29 @@ struct SettingsView: View {
 struct ContentView: View {
     @ObservedObject var model: Model
     @ObservedObject var panel: PanelController
+    @ObservedObject var updates: UpdateChecker
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 titleRow
-                if panel.settingsOpen { SettingsView(panel: panel) }
+                if panel.settingsOpen { SettingsView(panel: panel, updates: updates) }
+                UpdateBanner(model: model, updates: updates)
                 StatusBanner(model: model)
+                if model.status == .ok, let problem = model.outputProblem {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "questionmark.diamond.fill").foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Unexpected answer from AeroSpace \(model.aeroVersion)").font(.system(size: 11, weight: .semibold))
+                            Text("\(problem) An AeroPanel update may fix this.").font(.system(size: 10)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 4)
+                        Button("Check for updates") { updates.check() }.controlSize(.small)
+                    }
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.15)))
+                }
                 header
 
                 if model.mode != "main" && model.status == .ok {
@@ -326,10 +390,10 @@ struct ContentView: View {
             Text("· \(BuildInfo.aeroSpaceLine)")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle)
-                .help(BuildInfo.date.isEmpty ? "" : "Built \(BuildInfo.date)")
-            if !model.aeroVersion.isEmpty && model.aeroVersion != BuildInfo.reference {
+                .help(BuildInfo.details)
+            if let running = AeroVersion(model.aeroVersion), let checked = AeroVersion(BuildInfo.checkedWith), checked < running {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    .help("AeroSpace \(model.aeroVersion) is running; this build was made for \(BuildInfo.reference).")
+                    .help("AeroSpace \(running.text) is newer than the version this AeroPanel was checked with (\(checked.text)). It usually works; look for an AeroPanel update if something does not.")
             }
             if let err = panel.configError {
                 Image(systemName: "doc.badge.gearshape").foregroundStyle(.red).help(err)

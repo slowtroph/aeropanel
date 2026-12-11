@@ -1,25 +1,40 @@
 import AppKit
 import Foundation
 
+/// Versions written into Info.plist by build.sh from compat.json.
 enum BuildInfo {
     private static let info = Bundle.main.infoDictionary ?? [:]
-    static let appVersion = info["CFBundleShortVersionString"] as? String ?? "dev"
-    /// AeroSpace version that build.sh found on the build machine, if any.
-    static let builtAgainst: String? = {
-        guard let v = info["AeroSpaceBuildVersion"] as? String, !v.isEmpty else { return nil }
+    private static func string(_ key: String) -> String? {
+        guard let v = info[key] as? String, !v.isEmpty else { return nil }
         return v
-    }()
-    static let date = info["AeroPanelBuildDate"] as? String ?? ""
-    /// AeroSpace version this release was tested with.
-    static let testedWith = "0.22.1-Beta"
-
-    static var aeroSpaceLine: String {
-        if let v = builtAgainst { return "built against AeroSpace \(v)" }
-        return "tested with AeroSpace \(testedWith)"
     }
 
-    /// The version the running AeroSpace is compared with.
-    static var reference: String { builtAgainst ?? testedWith }
+    static let appVersion = string("CFBundleShortVersionString") ?? "dev"
+    /// Newest AeroSpace this release was checked with.
+    static let checkedWith = string("AeroSpaceCheckedVersion") ?? "0.22.1-Beta"
+    /// Oldest AeroSpace this release works with.
+    static let minimumAeroSpace = string("AeroSpaceMinimumVersion") ?? "0.21.0"
+    /// AeroSpace installed on the machine that built this copy, if any.
+    static let builtWith = string("AeroSpaceBuildVersion")
+    static let date = string("AeroPanelBuildDate") ?? ""
+
+    static var aeroSpaceLine: String { "checked with AeroSpace \(checkedWith)" }
+
+    static var details: String {
+        var parts = ["Works with AeroSpace \(minimumAeroSpace) and newer, checked with \(checkedWith)."]
+        if let builtWith { parts.append("Built with AeroSpace \(builtWith) installed.") }
+        if !date.isEmpty { parts.append("Built \(date).") }
+        return parts.joined(separator: " ")
+    }
+
+    /// Installed with Homebrew, which keeps the app in its Cellar.
+    static var installedWithHomebrew: Bool {
+        Bundle.main.bundleURL.resolvingSymlinksInPath().path.contains("/Cellar/aeropanel/")
+    }
+
+    static var updateCommand: String {
+        installedWithHomebrew ? "brew upgrade aeropanel" : "git pull && ./build.sh --install"
+    }
 }
 
 enum Edge: String, Codable, CaseIterable, Identifiable {
@@ -68,6 +83,8 @@ struct PanelConfig: Codable, Equatable {
     var pinned = false
     /// Path to the `aerospace` CLI. Empty: look in the usual places.
     var aerospacePath: String = ""
+    /// Look for a newer AeroPanel release on GitHub once a day.
+    var checkForUpdates = true
 
     static var url: URL {
         let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 }
@@ -100,6 +117,7 @@ struct PanelConfig: Codable, Equatable {
         animationDuration = value(.animationDuration, d.animationDuration)
         pinned = value(.pinned, d.pinned)
         aerospacePath = value(.aerospacePath, d.aerospacePath)
+        checkForUpdates = value(.checkForUpdates, d.checkForUpdates)
         clamp()
     }
 

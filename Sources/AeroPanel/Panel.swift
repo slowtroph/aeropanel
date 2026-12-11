@@ -58,6 +58,7 @@ final class PanelController: NSObject, ObservableObject {
     private(set) var expanded = true
 
     let panel: EdgePanel
+    let updates: UpdateChecker
     private let model: Model
     private let background = TrackingView()
     private var hosting: NSHostingView<ContentView>!
@@ -73,8 +74,9 @@ final class PanelController: NSObject, ObservableObject {
     private var mouseWasInside = false
     private var observers: [Any] = []
 
-    init(model: Model, config: PanelConfig, error: String?) {
+    init(model: Model, updates: UpdateChecker, config: PanelConfig, error: String?) {
         self.model = model
+        self.updates = updates
         self.config = config
         configError = error
         panel = EdgePanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 400),
@@ -103,7 +105,7 @@ final class PanelController: NSObject, ObservableObject {
         background.onEnter = { [weak self] in self?.pointerEntered() }
         background.onExit = { [weak self] in self?.pointerExited() }
 
-        let host = NSHostingView(rootView: ContentView(model: model, panel: self))
+        let host = NSHostingView(rootView: ContentView(model: model, panel: self, updates: updates))
         host.sizingOptions = []
         background.addSubview(host)
         hosting = host
@@ -116,6 +118,7 @@ final class PanelController: NSObject, ObservableObject {
         panel.contentView = background
         layout()
         panel.orderFrontRegardless()
+        updates.enabled = config.checkForUpdates
 
         let nc = NotificationCenter.default
         observers.append(nc.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
@@ -162,12 +165,14 @@ final class PanelController: NSObject, ObservableObject {
             Aero.bin = Aero.resolve(c.aerospacePath)
             model.restart()
         }
+        updates.enabled = c.checkForUpdates
         // Lay out again only when the geometry changed.
         var geometry = old
         geometry.pinned = c.pinned
         geometry.expandDelay = c.expandDelay
         geometry.collapseDelay = c.collapseDelay
         geometry.aerospacePath = c.aerospacePath
+        geometry.checkForUpdates = c.checkForUpdates
         if geometry != c { layout() }
     }
 
@@ -199,6 +204,7 @@ final class PanelController: NSObject, ObservableObject {
             Aero.bin = Aero.resolve(config.aerospacePath)
             model.restart()
         }
+        updates.enabled = config.checkForUpdates
         layout()
         if config.pinned { expand() }
     }

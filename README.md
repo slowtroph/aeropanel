@@ -19,14 +19,16 @@ AeroPanel is an independent project and not affiliated with AeroSpace.
 - **Live:** follows AeroSpace events (`aerospace subscribe`) instead of polling, and reconnects when AeroSpace restarts.
 - **Keyboard:** toggle it with `open -g aeropanel://toggle` from an AeroSpace binding.
 - **Tells you what is wrong:** AeroSpace not installed, not running, disabled or too old.
-- No Accessibility permission, no network access, no dependencies besides AeroSpace.
+- **Update notice:** tells you when a newer AeroPanel is out, and whether it needs a newer AeroSpace.
+- No Accessibility permission and no dependencies besides AeroSpace. The only network access is the daily update check,
+  which you can turn off.
 
 ## Requirements
 
 | | |
 |---|---|
 | macOS | 14 Sonoma or newer, Apple Silicon or Intel |
-| AeroSpace | 0.21.0 or newer (tested with 0.22.1-Beta) |
+| AeroSpace | 0.21.0 or newer; [compat.json](compat.json) names the newest version checked |
 | To build | Xcode or the Command Line Tools (`xcode-select --install`) |
 
 ## Install
@@ -107,6 +109,7 @@ a file that is not valid JSON is left alone and the defaults are used.
 | `animationDuration` | `0.18` | slide animation in seconds; `0` turns it off |
 | `pinned` | `false` | stay open |
 | `aerospacePath` | `""` | path to the `aerospace` command; empty searches Homebrew and Nix locations |
+| `checkForUpdates` | `true` | look for a newer AeroPanel release on GitHub once a day |
 
 See [examples/config.json](examples/config.json).
 
@@ -130,9 +133,34 @@ AeroPanel only talks to the `aerospace` command line tool:
 
 It reads your AeroSpace config file only to show the bindings in the order you wrote them.
 
-The title row shows which AeroSpace version AeroPanel was built against (or tested with) and warns when a different
-version is running. After updating AeroSpace, rebuild AeroPanel (`./build.sh --install` or `brew reinstall aeropanel`)
-if something does not work.
+## AeroSpace versions and updates
+
+AeroPanel is not built against AeroSpace: it uses AeroSpace's command line at runtime. One AeroPanel therefore works
+with every AeroSpace from the minimum version on, and the newest AeroPanel is always the right one to install,
+whichever AeroSpace you have. [compat.json](compat.json) records, for each release, the oldest AeroSpace it supports
+and the newest one it was checked with; the panel's title row shows the latter.
+
+**New AeroSpace releases are followed automatically.** Once a day a workflow looks for a new AeroSpace release
+and checks its command line for every command and flag AeroPanel uses (`scripts/check-cli.sh`). If the check passes,
+it publishes an AeroPanel patch release marked as checked with that AeroSpace, and the Homebrew tap picks it up within
+a few hours. If the check fails, it opens an issue instead. The check reads the commands' help; it cannot run AeroSpace
+itself, so AeroPanel also watches AeroSpace's answers at runtime and says so when it does not understand them.
+
+**In the panel:**
+
+- When a newer AeroPanel is out, a notice shows the command to update (`brew upgrade aeropanel`, or
+  `git pull && ./build.sh --install` for a copy built from source) and a link to the release notes.
+  If that release needs a newer AeroSpace than yours, the notice says so instead.
+- When your AeroSpace is newer than the version AeroPanel was checked with, an orange mark appears in the title row.
+  It usually still works.
+- When AeroSpace answers in a form AeroPanel does not understand, a notice suggests looking for an update.
+
+Homebrew cannot pick a formula version by the AeroSpace version you have installed, and does not need to: install
+or upgrade to the latest AeroPanel. Should a future AeroPanel require a newer AeroSpace than you want to run,
+keep the current one with `brew pin aeropanel`.
+
+The update check asks GitHub for the latest release and its `compat.json`, once shortly after start and then daily.
+It sends nothing else. Turn it off in the settings or with `"checkForUpdates": false`.
 
 ## Troubleshooting
 
@@ -162,6 +190,12 @@ Turn off *Open at login* before uninstalling, or remove AeroPanel in System Sett
 
 The sources are in `Sources/AeroPanel`. `Package.swift` lets editors and `swift build` work with them;
 the app bundle itself is made by `build.sh`. The code is plain Swift with SwiftUI and AppKit, without dependencies.
+
+`scripts/check-cli.sh [path/to/aerospace]` checks an AeroSpace command line for everything AeroPanel uses;
+it does not need AeroSpace to run.
+
+To release by hand: `scripts/release.sh --note "What changed"` (add `--version X.Y.Z` for more than a patch release,
+`--dry-run` to try it). It updates `compat.json` and `CHANGELOG.md`, builds, tags, pushes and creates the GitHub release.
 
 ## License
 

@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     var model: Model!
     var controller: PanelController!
+    let updates = UpdateChecker()
     private var edgeItems: [NSMenuItem] = []
     private var pinItem: NSMenuItem!
     private var loginItem: NSMenuItem!
@@ -12,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let loaded = PanelConfig.load()
         Aero.bin = Aero.resolve(loaded.config.aerospacePath)
         model = Model()
-        controller = PanelController(model: model, config: loaded.config, error: loaded.error)
+        controller = PanelController(model: model, updates: updates, config: loaded.config, error: loaded.error)
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = NSImage(systemSymbolName: "square.grid.3x3.square", accessibilityDescription: "AeroPanel")
@@ -34,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Settings…", #selector(openSettings), ","))
         loginItem = item("Open at Login", #selector(toggleLogin), "")
         menu.addItem(loginItem)
+        menu.addItem(item("Check for Updates", #selector(checkUpdates), ""))
         menu.addItem(.separator())
         menu.addItem(item("Reload AeroSpace Bindings", #selector(reload), "r"))
         menu.addItem(item("Open AeroSpace Config", #selector(openConfig), "o"))
@@ -85,6 +87,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func openSettings() { controller.openSettings() }
     @objc func toggleLogin() { controller.setLaunchAtLogin(!LoginItem.enabled) }
+    @objc func checkUpdates() {
+        updates.dismissed = nil
+        updates.check()
+        controller.openSettings()
+    }
     @objc func reload() { model.loadConfig(); model.refresh() }
     @objc func openConfig() { NSWorkspace.shared.open(model.configURL) }
     @objc func openPanelConfig() { NSWorkspace.shared.open(PanelConfig.url) }
