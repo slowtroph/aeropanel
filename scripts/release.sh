@@ -97,6 +97,6 @@ print("```")
 print()
 print("Or build from source, see the README.")
 EOF
-gh release create "v$VERSION" --title "AeroPanel $VERSION" --notes-file "$notes_file"
+gh release create "v$VERSION" --title "AeroPanel $VERSION · checked with AeroSpace $CHECKED" --notes-file "$notes_file"
 rm -f "$notes_file"
 echo "Released AeroPanel $VERSION (checked with AeroSpace $CHECKED)."
