@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 – 2026-12-11
+
+- The update notice for Homebrew installs now says `brew update && brew upgrade aeropanel`: on its own, Homebrew refreshes third-party taps only once a day.
+
 ## 0.2.0 – 2026-12-11
 
 - Update notice: AeroPanel looks for a newer release on GitHub once a day and shows the command to update (setting `checkForUpdates`).
