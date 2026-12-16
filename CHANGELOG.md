@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 – 2026-12-16
+
+- Checked with AeroSpace 0.22.2-Beta.
+
 ## 0.2.1 – 2026-12-11
 
 - The update notice for Homebrew installs now says `brew update && brew upgrade aeropanel`: on its own, Homebrew refreshes third-party taps only once a day.
