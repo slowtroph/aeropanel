@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 – 2026-12-25
+
+- Checked with AeroSpace 0.23.0-Beta.
+
 ## 0.2.2 – 2026-12-16
 
 - Checked with AeroSpace 0.22.2-Beta.
