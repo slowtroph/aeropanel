@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 – 2026-12-29
+
+- Workspace editor: draw a workspace in columns, tiled or stacked, drag open windows into it and apply it. Open it with + or by right-clicking a workspace.
+- Keep a workspace: AeroPanel remembers its layout in `layouts.json`, restores it after a restart and moves newly opened apps to their place.
+- Placeholder windows fill the places of apps that are not open; they open the app or take in another window.
+- New URLs `aeropanel://new` and `aeropanel://edit`.
+
 ## 0.2.3 – 2026-12-25
 
 - Checked with AeroSpace 0.23.0-Beta.
