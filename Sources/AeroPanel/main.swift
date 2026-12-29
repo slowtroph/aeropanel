@@ -4,6 +4,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     var model: Model!
     var controller: PanelController!
+    var layouts: LayoutManager!
+    var editor: EditorController!
     let updates = UpdateChecker()
     private var edgeItems: [NSMenuItem] = []
     private var pinItem: NSMenuItem!
@@ -13,7 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let loaded = PanelConfig.load()
         Aero.bin = Aero.resolve(loaded.config.aerospacePath)
         model = Model()
-        controller = PanelController(model: model, updates: updates, config: loaded.config, error: loaded.error)
+        layouts = LayoutManager(model: model)
+        editor = EditorController(model: model, layouts: layouts)
+        controller = PanelController(model: model, layouts: layouts, editor: editor, updates: updates, config: loaded.config, error: loaded.error)
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = NSImage(systemSymbolName: "square.grid.3x3.square", accessibilityDescription: "AeroPanel")
@@ -22,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Show / Hide Panel", #selector(togglePanel), "p"))
         pinItem = item("Pinned", #selector(togglePin), "")
         menu.addItem(pinItem)
+        menu.addItem(item("New Workspace…", #selector(newWorkspace), "n"))
+        menu.addItem(item("Edit Current Workspace…", #selector(editWorkspace), "e"))
         let edgeMenu = NSMenu()
         for e in Edge.allCases {
             let i = item(e.label, #selector(chooseEdge(_:)), "")
@@ -49,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
     }
 
-    /// `aeropanel://toggle`, `show`, `hide`, `pin`, `unpin` or `settings`, for example from an AeroSpace binding:
+    /// `aeropanel://toggle`, `show`, `hide`, `pin`, `unpin`, `settings`, `new` or `edit`, for example from an AeroSpace binding:
     /// `exec-and-forget open -g aeropanel://toggle`
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme?.lowercased() == "aeropanel" {
@@ -61,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "pin": controller.setPinned(true)
             case "unpin": controller.setPinned(false)
             case "settings": controller.openSettings()
+            case "new": newWorkspace()
+            case "edit": editWorkspace()
             default: NSLog("AeroPanel: unknown URL command %@", url.absoluteString)
             }
         }
@@ -81,6 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func togglePanel() { controller.toggle() }
+    @objc func newWorkspace() { editor.create() }
+    @objc func editWorkspace() { if !model.focused.isEmpty { editor.edit(model.focused) } }
     @objc func togglePin() { controller.setPinned(!controller.pinned) }
     @objc func chooseEdge(_ sender: NSMenuItem) {
         if let raw = sender.representedObject as? String, let edge = Edge(rawValue: raw) { controller.setEdge(edge) }

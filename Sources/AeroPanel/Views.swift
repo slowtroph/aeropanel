@@ -29,9 +29,12 @@ struct WorkspaceTile: View {
     let ws: WorkspaceInfo
     let focused: Bool
     let visible: Bool
+    let kept: Bool
     let goKey: String?
     let onGo: () -> Void
     let onMove: () -> Void
+    let onEdit: () -> Void
+    let onStopKeeping: () -> Void
 
     var body: some View {
         Button {
@@ -40,6 +43,10 @@ struct WorkspaceTile: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(ws.name).font(.system(size: 15, weight: .bold, design: .rounded))
+                    if kept {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(.secondary)
+                            .help("Kept: AeroPanel restores its layout")
+                    }
                     Spacer(minLength: 2)
                     if let goKey { KeyCap(goKey) }
                 }
@@ -71,6 +78,9 @@ struct WorkspaceTile: View {
         .contextMenu {
             Button("Switch to workspace \(ws.name)", action: onGo)
             Button("Move focused window here", action: onMove)
+            Divider()
+            Button("Edit layout…", action: onEdit)
+            if kept { Button("Stop keeping this workspace", action: onStopKeeping) }
         }
     }
 }
@@ -311,6 +321,7 @@ struct ContentView: View {
     @ObservedObject var model: Model
     @ObservedObject var panel: PanelController
     @ObservedObject var updates: UpdateChecker
+    @ObservedObject var layouts: LayoutManager
 
     var body: some View {
         ScrollView {
@@ -357,11 +368,27 @@ struct ContentView: View {
                                 ws: ws,
                                 focused: ws.name == model.focused,
                                 visible: model.visible.contains(ws.name),
+                                kept: layouts.layout(for: ws.name) != nil,
                                 goKey: go?.prettyKey,
                                 onGo: { go.map(model.run) ?? model.run(["workspace \(ws.name)"]) },
-                                onMove: { move.map(model.run) ?? model.run(["move-node-to-workspace \(ws.name)"]) }
+                                onMove: { move.map(model.run) ?? model.run(["move-node-to-workspace \(ws.name)"]) },
+                                onEdit: { panel.editor.edit(ws.name) },
+                                onStopKeeping: { layouts.stopKeeping(ws.name) }
                             )
                         }
+                        Button { panel.editor.create() } label: {
+                            Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .strokeBorder(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("New workspace with a layout")
+                        .accessibilityLabel("New workspace")
+                    }
+                    if let problem = layouts.storeError {
+                        Text(problem).font(.system(size: 10)).foregroundStyle(.orange)
                     }
                 }
 

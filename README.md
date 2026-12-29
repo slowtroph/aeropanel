@@ -14,6 +14,8 @@ AeroPanel is an independent project and not affiliated with AeroSpace.
   Click to switch, ⇧-click to move the focused window there.
 - **Your bindings, read from AeroSpace:** focus and move pads, all other actions and every binding mode,
   each with its key. Clicking runs the binding exactly as if you pressed the key.
+- **Workspace editor:** draw a workspace in columns, tiled or stacked, and drag open windows into it.
+  Kept workspaces come back after a restart, with placeholders for apps that are not open.
 - **Docks to any screen edge:** left, right, top or bottom, on the screen you choose, as long or short as you like.
   Collapses when the pointer leaves, when you click into another app or when AeroSpace moves the focus. Pin it to keep it open.
 - **Live:** follows AeroSpace events (`aerospace subscribe`) instead of polling, and reconnects when AeroSpace restarts.
@@ -92,8 +94,33 @@ Add a binding to your AeroSpace config (`~/.aerospace.toml` or `~/.config/aerosp
     ctrl-alt-backslash = 'exec-and-forget open -g aeropanel://toggle'
 ```
 
-AeroPanel understands these URLs: `aeropanel://toggle`, `show`, `hide`, `pin`, `unpin` and `settings`.
+AeroPanel understands these URLs: `aeropanel://toggle`, `show`, `hide`, `pin`, `unpin`, `settings`,
+`new` (new workspace) and `edit` (edit the current workspace).
 `open -g` keeps the app you are working in in front.
+
+### Lay out a workspace
+
+Click **+** below *Workspaces* for a new workspace, or right-click a workspace and choose *Edit layout…*.
+The editor opens in its own window:
+
+- Add columns and places, and set each column to *Tiled* (windows below each other) or *Stacked* (an accordion).
+- Drag windows from the list to a place, or from place to place. Drag a window back to the list to empty its place.
+- **Apply** moves the windows and arranges the workspace. Nothing changes before that.
+
+Turn on **Keep this workspace** and AeroPanel remembers the layout in `~/.config/aeropanel/layouts.json`:
+
+- A place remembers the app, not the single window. A stack takes in all windows of its apps.
+- When an app is not open, a placeholder window fills its place. It opens the app, takes in another window or opens
+  the editor. Close it to leave the place out until you apply the layout again. An empty place takes the next window that opens there.
+- Newly opened windows of these apps move to their place. A window you move elsewhere by hand stays there.
+- When windows of the workspace open or close, AeroPanel arranges it again and evens out the sizes.
+- To stop, right-click the workspace and choose *Stop keeping this workspace*.
+
+Without *Keep*, the workspace is arranged once and empty places close up. To edit a workspace it does not keep,
+AeroPanel shows it for a moment, because AeroSpace does not tell the order of windows. Nested layouts become plain columns.
+
+If your AeroSpace config or a script arranges the same workspace or sends its apps elsewhere, remove that part;
+otherwise the two work against each other.
 
 ### Start it at login
 
@@ -142,6 +169,11 @@ AeroPanel only talks to the `aerospace` command line tool:
 - `aerospace list-workspaces`, `list-windows` and `list-modes` for the current state
 - `aerospace config --get mode.<mode>.binding --json` for your bindings
 - `aerospace trigger-binding` to run a binding
+- `aerospace move-node-to-workspace`, `flatten-workspace-tree`, `move`, `join-with`, `layout` and `balance-sizes`
+  to arrange a workspace from the editor
+
+Placeholders are ordinary AeroPanel windows that AeroSpace tiles. While they open, AeroPanel shows a Dock icon for a moment,
+because AeroSpace only picks up new windows of apps that have one.
 
 It reads your AeroSpace config file only to show the bindings in the order you wrote them.
 
@@ -202,6 +234,8 @@ Turn off *Open at login* before uninstalling, or remove AeroPanel in System Sett
 
 The sources are in `Sources/AeroPanel`. `Package.swift` lets editors and `swift build` work with them;
 the app bundle itself is made by `build.sh`. The code is plain Swift with SwiftUI and AppKit, without dependencies.
+
+`swift test` runs the tests of the layout logic (needs Xcode).
 
 `scripts/check-cli.sh [path/to/aerospace]` checks an AeroSpace command line for everything AeroPanel uses;
 it does not need AeroSpace to run.

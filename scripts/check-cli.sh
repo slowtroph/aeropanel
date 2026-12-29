@@ -38,10 +38,16 @@ need subscribe --all
 need trigger-binding --mode
 need config --get --json --keys --config-path
 need list-modes --current
-need list-workspaces --all --format
-need list-windows --all --format
+need list-workspaces --all --format --focused --monitor --visible
+need list-windows --all --format --focused
 need workspace "<workspace-name>"
-need move-node-to-workspace "<workspace-name>"
+need move-node-to-workspace "<workspace-name>" --window-id
+need flatten-workspace-tree --workspace
+need layout --window-id --root
+need move --window-id --boundaries --boundaries-action left
+need join-with --window-id left
+need balance-sizes --workspace
+need focus --window-id
 need mode "<binding-mode>"
 need enable on
 

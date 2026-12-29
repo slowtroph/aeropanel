@@ -7,5 +7,6 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(name: "AeroPanel", path: "Sources/AeroPanel"),
+        .testTarget(name: "AeroPanelTests", dependencies: ["AeroPanel"], path: "Tests/AeroPanelTests"),
     ]
 )

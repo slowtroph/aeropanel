@@ -4,6 +4,8 @@ import SwiftUI
 
 final class EdgePanel: NSPanel {
     override var canBecomeKey: Bool { true }
+    /// Keeps AeroSpace from managing the panel as a window while AeroPanel opens placeholders.
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? { .unknown }
 }
 
 /// Panel background; reports when the pointer enters or leaves the panel.
@@ -59,6 +61,8 @@ final class PanelController: NSObject, ObservableObject {
 
     let panel: EdgePanel
     let updates: UpdateChecker
+    let layouts: LayoutManager
+    let editor: EditorController
     private let model: Model
     private let background = TrackingView()
     private var hosting: NSHostingView<ContentView>!
@@ -74,8 +78,10 @@ final class PanelController: NSObject, ObservableObject {
     private var mouseWasInside = false
     private var observers: [Any] = []
 
-    init(model: Model, updates: UpdateChecker, config: PanelConfig, error: String?) {
+    init(model: Model, layouts: LayoutManager, editor: EditorController, updates: UpdateChecker, config: PanelConfig, error: String?) {
         self.model = model
+        self.layouts = layouts
+        self.editor = editor
         self.updates = updates
         self.config = config
         configError = error
@@ -105,7 +111,7 @@ final class PanelController: NSObject, ObservableObject {
         background.onEnter = { [weak self] in self?.pointerEntered() }
         background.onExit = { [weak self] in self?.pointerExited() }
 
-        let host = NSHostingView(rootView: ContentView(model: model, panel: self, updates: updates))
+        let host = NSHostingView(rootView: ContentView(model: model, panel: self, updates: updates, layouts: layouts))
         host.sizingOptions = []
         background.addSubview(host)
         hosting = host

@@ -22,6 +22,8 @@ jobs:
           plutil -lint build/AeroPanel.app/Contents/Info.plist
       - name: Build with SwiftPM
         run: swift build
+      - name: Test
+        run: swift test
       - name: Download AeroSpace (version in compat.json)
         run: |
           tag="v$(plutil -extract checkedWith raw -o - compat.json)"

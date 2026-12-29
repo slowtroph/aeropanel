@@ -25,6 +25,12 @@ final class Model: ObservableObject {
     @Published var listProblem: String?
     @Published var eventProblem: String?
     var outputProblem: String? { bindingsProblem ?? listProblem ?? eventProblem }
+    /// Every window except AeroPanel's own.
+    private(set) var windows: [WindowInfo] = []
+    /// Called after every refresh that AeroSpace answered.
+    var onWindows: (([WindowInfo]) -> Void)?
+    /// Called when AeroSpace starts answering, for example after a restart.
+    var onReconnect: (() -> Void)?
     /// Called when AeroSpace moves the focus; the panel uses it to collapse.
     var onFocusEvent: (() -> Void)?
 
@@ -33,7 +39,8 @@ final class Model: ObservableObject {
     private var timer: Timer?
     private var pendingRefresh: DispatchWorkItem?
     private let events = EventStream()
-    private let queue = DispatchQueue(label: "aeropanel.aerospace")
+    /// Runs every AeroSpace command, one after the other.
+    let queue = DispatchQueue(label: "aeropanel.aerospace")
     /// Only used on `queue`.
     private var serverVersion = ""
 
@@ -44,6 +51,7 @@ final class Model: ObservableObject {
         events.onConnect = { [weak self] in
             self?.loadVersion()
             self?.loadConfig()
+            self?.onReconnect?()
         }
         events.onEvent = { [weak self] e in self?.handle(e) }
         events.start()
@@ -147,10 +155,13 @@ final class Model: ObservableObject {
             let mode = probe.out.split(separator: "\n").first.map(String.init) ?? "main"
             var apps: [String: [AppRef]] = [:]
             var badLines = 0
-            for l in Aero.lines(["list-windows", "--all", "--format", "%{workspace}|%{app-name}|%{app-bundle-id}"]) {
-                let f = l.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-                guard f.count >= 3 else { badLines += 1; continue }
-                apps[f[0], default: []].append(AppRef(name: f[1], bundleId: f[2]))
+            var windows: [WindowInfo] = []
+            let list = Aero.run(["list-windows", "--all", "--format", WindowInfo.format])
+            for l in list.out.split(separator: "\n").map(String.init) {
+                guard let w = WindowInfo(line: l) else { badLines += 1; continue }
+                if w.bundleId == Bundle.main.bundleIdentifier { continue }
+                windows.append(w)
+                apps[w.workspace, default: []].append(AppRef(name: w.appName, bundleId: w.bundleId))
             }
             var ws: [WorkspaceInfo] = []
             var focused = ""
@@ -171,6 +182,10 @@ final class Model: ObservableObject {
                 if self.mode != mode { self.mode = mode }
                 let problem = badLines == 0 ? nil : "AeroSpace listed workspaces or windows in an unexpected format."
                 if self.listProblem != problem { self.listProblem = problem }
+                if list.code == 0 && badLines == 0 {
+                    self.windows = windows
+                    self.onWindows?(windows)
+                }
             }
         }
     }
